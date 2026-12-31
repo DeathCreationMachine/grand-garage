@@ -229,7 +229,7 @@ struct OnboardingView: View {
             .padding(.top, 24)
             VStack(spacing: 0) {
                 featureRow("fuelpump", store.t("Fuel economy"))
-                featureRow("calendar.badge.clock", store.t("Service alerts"))
+                featureRow("calendar.badge.clock",    store.t("Service    alerts"))
                 featureRow("chart.bar", store.t("Real costs"))
             }
             VStack(alignment: .leading, spacing: 12) {
@@ -238,7 +238,7 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.ink)
                 Picker(store.t("Language"),
                        selection: Binding(get: { arabic ? "ar" : "en" },
-                                          set: { store.setLanguage($0) })) {
+                                          set:     {    store.data.settings.language    =    $0;    store.save()    }))    {
                     Text("English").tag("en")
                     Text("العربية").tag("ar")
                 }
