@@ -1,0 +1,23 @@
+name: Extract Grand Garage overlay v6
+on:
+  push:
+    paths: [".github/workflows/extract-overlay.yml"]
+permissions: { contents: write }
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace GrandGarage overlay from upload zip
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/unzipped GrandGarage
+          mkdir -p /tmp/unzipped
+          unzip -q grand-garage-upload.zip -d /tmp/unzipped
+          cp -R /tmp/unzipped/grand-garage/GrandGarage GrandGarage
+          find GrandGarage -type f | sort
+          git config user.name "DeathCreationMachine"
+          git config user.email "actions@github.com"
+          git add -A -- GrandGarage
+          git commit -m "Grand Garage v6: replace GrandGarage overlay"
+          git push
