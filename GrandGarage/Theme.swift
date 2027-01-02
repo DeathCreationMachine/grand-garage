@@ -232,7 +232,7 @@ struct Wordmark: View {
 }
 
 /// Plain section title, sentence case.
- + caps label.
+/// + caps label.
 struct SectionTitle: View {
     @EnvironmentObject var store: Store
     let text: String
