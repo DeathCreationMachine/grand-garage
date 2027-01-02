@@ -9,15 +9,14 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// Grand Garage — LAST-TRY redesign, ready-made pattern system.
-/// Sources (patterns only, no assets/code copied): Fuelio + Drivvo
-/// App Store dashboards (one summary card, timeline rows, fast add),
-/// MIT SwiftUI finance templates (one dark card, big tabular number,
-/// hairline list rows), Apple HIG native components.
-/// Rules: white canvas, black ink, ONE charcoal card per screen,
-/// yellow only as a tiny status accent, no poster art, no gloss,
-/// no gradients, no caps tracking, no shadow stacks, 20pt margins,
-/// sentence case, native tab bar. Simple is the premium signal.
+/// Grand Garage — Motive layout made ours (Abdulrahman's pick, v3).
+/// Source: "Motive — Car Rental Mobile App UI Kit [FREE VERSION]"
+/// by So6 Design, Figma Community, CC BY 4.0 (credit in Settings).
+/// Applied in our identity: dark charcoal canvas, stock car photo
+/// hero card, pill status tags, spec/stat row, white primary CTA
+/// card, light pair included. Icons: Phosphor duotone (MIT).
+/// Hero photo: AJ Ahamad via Pexels (free use); the user's own
+/// vehicle photo overrides it. No drawn cars, no invented design.
 enum Theme {
     static func dyn(_ light: Int, _ dark: Int) -> Color {
         Color(UIColor { traits in
@@ -30,23 +29,32 @@ enum Theme {
               blue: Double(value & 0xFF) / 255)
     }
 
-    static let bg = dyn(0xF2F2F7, 0x000000)
-    static let surface = dyn(0xFFFFFF, 0x1C1C1E)
-    static let surfaceMuted = dyn(0xF2F2F7, 0x2C2C2E)
-    static let line = dyn(0xE5E5EA, 0x38383A)
-    static let ink = dyn(0x111111, 0xFFFFFF)
-    static let secondary = dyn(0x6E6E73, 0xAEAEB2)
+    static let bg = dyn(0xF4F4F5, 0x18181B)
+    static let surface = dyn(0xFFFFFF, 0x232329)
+    static let surfaceMuted = dyn(0xECECF0, 0x2C2C33)
+    static let line = dyn(0xE4E4E7, 0x34343C)
+    static let ink = dyn(0x18181B, 0xFFFFFF)
+    static let secondary = dyn(0x5F5F68, 0xA8A8B3)
     static let muted = secondary
-    static let accent = dyn(0xF5B301, 0xFFC21F)
-    static let accentText = dyn(0x111111, 0xFFC21F)
+    /// Motive accent is monochrome: white CTA on charcoal, charcoal
+    /// CTA on light. Amber survives only as a service-status lamp.
+    static let accent = dyn(0x18181B, 0xFFFFFF)
+    static let accentText = dyn(0x18181B, 0xFFFFFF)
     static let accentDeep = accentText
-    static let accentSoft = dyn(0xFFF4D6, 0x2E2508)
-    static let onAccent = hex(0x171400)
-    static let charcoal = hex(0x111111)
-    static let primary = dyn(0x111111, 0xFFFFFF)
-    static let onPrimary = dyn(0xFFFFFF, 0x111111)
-    static let onCharcoal = hex(0xF5F6F8)
+    static let accentSoft = dyn(0xECECF0, 0x2C2C33)
+    static let onAccent = dyn(0xFFFFFF, 0x18181B)
+    static let charcoal = hex(0x232329)
+    static let primary = dyn(0x18181B, 0xFFFFFF)
+    static let onPrimary = dyn(0xFFFFFF, 0x18181B)
+    static let onCharcoal = hex(0xFFFFFF)
     static let silver = secondary
+    /// Grand Garage brand accent: champagne brass. Ours, not Motive's
+    /// monochrome — used sparingly with meaning only: selected tab,
+    /// current-month chart bar, best-value badge, wordmark dot,
+    /// hero eyebrow. Never a fill for whole cards, never neon.
+    static let brand = dyn(0x8A5A00, 0xE3B341)
+    static let brandSoft = dyn(0xF5EAD2, 0x3A3220)
+    static let amber = dyn(0xB45309, 0xF08C00)
     static let red = dyn(0xD92D20, 0xFF6B5E)
     static let green = dyn(0x12805C, 0x3ECF8E)
 
@@ -103,11 +111,11 @@ enum Theme {
         .system(size: size, weight: weight, design: .rounded)
     }
 
-    /// Tab bar left fully native: iOS 26 draws the Liquid Glass pill.
+    /// Motive chrome: charcoal nav/tab surfaces, white selected
+    /// tab, quiet gray unselected. Light pair mirrors it.
     @MainActor static func configureAppearance() {
-        let bgUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x0A0B0D) : UIColor(hexInt: 0xF3F4F6) }
-        let inkUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xF5F6F8) : UIColor(hexInt: 0x101216) }
-        let accentUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xFFC21F) : UIColor(hexInt: 0xA66E00) }
+        let bgUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x18181B) : UIColor(hexInt: 0xF4F4F5) }
+        let inkUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xFFFFFF) : UIColor(hexInt: 0x18181B) }
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
         nav.backgroundColor = bgUI
@@ -119,8 +127,32 @@ enum Theme {
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
         UINavigationBar.appearance().compactAppearance = nav
-        UINavigationBar.appearance().tintColor = accentUI
-        let surfaceUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x16181E) : UIColor(hexInt: 0xFFFFFF) }
+        UINavigationBar.appearance().tintColor = inkUI
+        let tab = UITabBarAppearance()
+        tab.configureWithOpaqueBackground()
+        tab.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x232329) : UIColor(hexInt: 0xFFFFFF) }
+        tab.shadowColor = .clear
+        let selected = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xE3B341) : UIColor(hexInt: 0x8A5A00) } // brand brass selected tab
+        let unselected = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x8E8E99) : UIColor(hexInt: 0x8A8A93) }
+        let tabFont = UIFont.systemFont(ofSize: 11, weight: .semibold)
+        for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance,
+                     tab.compactInlineLayoutAppearance] {
+            item.selected.iconColor = selected
+            item.selected.titleTextAttributes = [.foregroundColor: selected, .font: tabFont]
+            item.normal.iconColor = unselected
+            item.normal.titleTextAttributes = [.foregroundColor: unselected, .font: tabFont]
+            item.selected.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: 0)
+            item.normal.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: 0)
+        }
+        // Segmented controls (language/region): one font, centred titles.
+        let segFont = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        UISegmentedControl.appearance().setTitleTextAttributes(
+            [.font: segFont, .foregroundColor: inkUI], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes(
+            [.font: segFont, .foregroundColor: inkUI], for: .selected)
+        UITabBar.appearance().standardAppearance = tab
+        UITabBar.appearance().scrollEdgeAppearance = tab
+        let surfaceUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x232329) : UIColor(hexInt: 0xFFFFFF) }
         UITableViewCell.appearance().backgroundColor = surfaceUI
     }
 }
@@ -137,7 +169,7 @@ struct Hairline: View {
     var body: some View { Rectangle().fill(Theme.line).frame(height: 1).accessibilityHidden(true) }
 }
 
-/// Flat card: white, hairline border, no shadow, no gloss.
+/// Motive card: flat charcoal/white fill, radius 20, no gloss.
 struct Panel: ViewModifier {
     var padding: CGFloat = 16
     var radius: CGFloat = Theme.Radius.medium
@@ -146,7 +178,7 @@ struct Panel: ViewModifier {
             .background(Theme.surface,
                         in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Theme.line, lineWidth: 1))
+                .strokeBorder(Theme.line.opacity(0.55), lineWidth: 1))
     }
 }
 extension View {
@@ -184,16 +216,23 @@ struct Wordmark: View {
     var size: CGFloat = 24
     var onPhoto: Bool = false
     var body: some View {
-        Text(store.t("Grand Garage"))
-            .font(.system(size: size, weight: .bold))
-            .foregroundStyle(onPhoto ? .white : Theme.ink)
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .accessibilityAddTraits(.isHeader)
+        // Our wordmark: heavy tight type + brass full stop.
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(store.t("Grand Garage"))
+                .font(.system(size: size, weight: .heavy))
+                .tracking(-0.5)
+                .foregroundStyle(onPhoto ? .white : Theme.ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Circle().fill(Theme.brand)
+                .frame(width: size * 0.22, height: size * 0.22)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
 /// Plain section title, sentence case.
- ///    +    caps    label.
+ + caps label.
 struct SectionTitle: View {
     @EnvironmentObject var store: Store
     let text: String
@@ -216,16 +255,58 @@ struct SectionTitle: View {
     }
 }
 
-/// Soft gray circle, ink glyph. No black dial, no lit ring.: black glass circle, yellow glyph, lit ring.
+/// Phosphor duotone icon (MIT, asset catalog Ph* images, template
+/// rendering). SF Symbol names map to Phosphor where we ship the
+/// asset; anything unmapped falls back to the SF Symbol.
+struct ReadyIcon: View {
+    let systemName: String
+    var size: CGFloat = 24
+    static func asset(for name: String) -> String? {
+        switch name {
+        case "bell", "bell.fill": return "PhBell"
+        case "fuelpump", "fuelpump.fill": return "PhGasPump"
+        case "wrench.and.screwdriver", "wrench.and.screwdriver.fill": return "PhWrench"
+        case "receipt", "receipt.fill": return "PhReceipt"
+        case "doc.viewfinder", "scan": return "PhScan"
+        case "wallet": return "PhWallet"
+        case "list.bullet": return "PhListBullets"
+        case "shield.check": return "PhShieldCheck"
+        case "coins": return "PhCoins"
+        case "calendar", "calendar.badge.clock": return "PhCalendarPlus"
+        case "house", "house.fill": return "PhHouse"
+        case "car", "car.fill": return "PhWarehouse"
+        case "chart.bar", "chart.bar.fill": return "PhChartLine"
+        case "gearshape", "gearshape.fill": return "PhGear"
+        default: return nil
+        }
+    }
+    var body: some View {
+        Group {
+            if let asset = Self.asset(for: systemName) {
+                Image(asset)
+                    .renderingMode(.template)
+                    .interpolation(.high)
+                    .resizable().scaledToFit()
+            } else {
+                Image(systemName: systemName)
+                    .font(.system(size: size * 0.82, weight: .medium))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Motive icon tile: muted charcoal rounded square, white glyph.
 struct IconTile: View {
     let name: String
     var size: CGFloat = 48
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: size * 0.40, weight: .medium))
+        ReadyIcon(systemName: name, size: size * 0.46)
             .foregroundStyle(Theme.ink)
             .frame(width: size, height: size)
-            .background(Theme.surfaceMuted, in: Circle())
+            .background(Theme.surfaceMuted,
+                        in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -234,8 +315,7 @@ struct RowIcon: View {
     let name: String
     var color: Color = Theme.accentText
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: 17, weight: .semibold))
+        ReadyIcon(systemName: name, size: 22)
             .foregroundStyle(color)
             .frame(width: 28)
     }
@@ -249,28 +329,36 @@ struct StatCard: View {
     let value: String
     var sub: String? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: Theme.Space.s) {
-                Text(label)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                Image(systemName: icon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-            }
+        // Centring rule: icon, label, value and sub are each dead
+        // centre in the box, fixed heights, nothing touches edges.
+        VStack(alignment: .center, spacing: 6) {
+            ReadyIcon(systemName: icon, size: 22)
+                .foregroundStyle(Theme.secondary)
+                .frame(height: 26)
+            Text(label)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, minHeight: 18)
+                .padding(.horizontal, 6)
             Text(value)
-                .font(Theme.tabular(22, weight: .bold))
+                .font(Theme.tabular(21, weight: .bold))
                 .foregroundStyle(Theme.ink)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.45)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .padding(.horizontal, 6)
             if let sub {
                 Text(sub).font(Theme.caption).foregroundStyle(Theme.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(maxWidth: .infinity, minHeight: 16)
+                    .padding(.horizontal, 6)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(padding: 16)
+        .frame(maxWidth: .infinity, minHeight: 118)
+        .panel(padding: 14)
     }
 }
 
@@ -279,20 +367,26 @@ struct StatBlock: View {
     let label: String
     let value: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .center, spacing: 3) {
             Text(value)
                 .font(Theme.tabular(22, weight: .heavy))
                 .foregroundStyle(Theme.ink)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .padding(.horizontal, 6)
             Text(label).font(Theme.caption)
                 .foregroundStyle(Theme.secondary)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, minHeight: 17)
+                .padding(.horizontal, 6)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// Service ring: tick dial + thick round-cap yellow arc, real data.
+/// Service ring: amber status arc, real data.
 struct RingGauge: View {
     let fraction: Double
     let centerValue: String
@@ -305,7 +399,7 @@ struct RingGauge: View {
             Circle().stroke(Theme.surfaceMuted, lineWidth: 10).padding(20)
             Circle()
                 .trim(from: 0, to: clamped)
-                .stroke(overdue ? Theme.red : Theme.accent,
+                .stroke(overdue ? Theme.red : Theme.amber,
                         style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(20)
@@ -333,13 +427,14 @@ struct ProgressTrack: View {
     let fraction: Double
     var height: CGFloat = 8
     var overdue: Bool = false
+    var color: Color? = nil
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surfaceMuted)
                 Capsule()
                     .fill(overdue ? AnyShapeStyle(Theme.red)
-                                  : AnyShapeStyle(Theme.accentGradient))
+                                  : AnyShapeStyle(color ?? Theme.amber))
                     .frame(width: max(height, geo.size.width * min(max(fraction, 0), 1)))
             }
         }
@@ -347,38 +442,21 @@ struct ProgressTrack: View {
     }
 }
 
-/// Bright poster art by body/model; user photo overrides.
+/// Default hero: stock desert SUV photo (AJ Ahamad via Pexels,
+/// free use). The user's own vehicle photo always overrides it.
+/// No drawn cars anywhere.
 enum PosterArt {
-    static func name(for vehicle: Vehicle?) -> String {
-        guard let vehicle else { return "PosterDesert" }
-        let text = (vehicle.name + " " + vehicle.make + " " + vehicle.model + " " + vehicle.trim)
-            .lowercased()
-        if ["patrol", "armada", "yukon", "tahoe", "expedition", "sequoia"].contains(where: text.contains) {
-            return "PosterCoast"
-        }
-        if ["cruiser", "prado", "fortuner", "wrangler", "defender", "hilux", "pickup"]
-            .contains(where: text.contains) || vehicle.kind == .truck {
-            return "PosterDesert"
-        }
-        if ["camry", "corolla", "accord", "civic", "altima", "sonata", "sedan", "model 3", "model s"]
-            .contains(where: text.contains)
-            || vehicle.kind == .electric || vehicle.kind == .hybrid {
-            return "PosterCity"
-        }
-        switch vehicle.kind {
-        case .motorcycle: return "PosterCoast"
-        case .car, .other:
-            let hash = vehicle.id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-            return ["PosterDesert", "PosterCoast", "PosterCity"][hash % 3]
-        default: return "PosterDesert"
-        }
-    }
+    static let hero = "HeroSUV"          // AJ Ahamad, Pexels
+    static let sunset = "DesertSunset"   // Stephane Hurbe, Pexels 2417260
+    static let twilight = "DesertTwilight" // Christian Alemu, Pexels 20169382
+    static func name(for vehicle: Vehicle?) -> String { hero }
 }
 
 struct HeroImage: View {
     var height: CGFloat = 210
+    var asset: String = PosterArt.hero
     var body: some View {
-        Image("PosterDesert")
+        Image(asset)
             .resizable().scaledToFill()
             .frame(height: height).frame(maxWidth: .infinity)
             .clipped()
@@ -389,6 +467,8 @@ struct HeroImage: View {
 struct VehiclePoster: View {
     let photo: UIImage?
     var vehicle: Vehicle? = nil
+    /// Stock fallback when the user has no photo of their own.
+    var fallbackAsset: String = PosterArt.hero
     var height: CGFloat = 440
     var width: CGFloat? = nil
     var radius: CGFloat = Theme.Radius.medium
@@ -397,7 +477,7 @@ struct VehiclePoster: View {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
             } else {
-                Image(PosterArt.name(for: vehicle)).resizable().scaledToFill()
+                Image(fallbackAsset).resizable().scaledToFill()
             }
         }
         .frame(width: width, height: height)
@@ -417,7 +497,7 @@ struct HealthStars: View {
             ForEach(1...5, id: \.self) { i in
                 Image(systemName: Double(i) <= score.rounded() ? "star.fill" : "star")
                     .font(.system(size: 14))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.amber)
             }
             Text(String(format: "%.1f", score))
                 .font(Theme.tabular(13, weight: .bold))
@@ -433,8 +513,13 @@ struct EmptyState: View {
     @EnvironmentObject var store: Store
     let icon: String; let title: String; let message: String
     var body: some View {
-        VStack(spacing: 12) {
-            IconTile(name: icon, size: 64)
+        VStack(spacing: 14) {
+            ReadyIcon(systemName: icon, size: 34)
+                .foregroundStyle(Theme.brand)
+                .frame(width: 76, height: 76)
+                .background(Theme.brandSoft,
+                            in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .accessibilityHidden(true)
             Text(title)
                 .font(Theme.headline(18, arabic: store.data.settings.language == "ar"))
                 .foregroundStyle(Theme.ink)
@@ -457,15 +542,18 @@ struct PrimaryButton: View {
     var icon: String? = nil
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
+        Button { Haptics.tap(); action() } label: {
             HStack(spacing: Theme.Space.s) {
-                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
+                if let icon { ReadyIcon(systemName: icon, size: 20) }
                 Text(title).font(.system(size: 16, weight: .bold))
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(Theme.onPrimary)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Theme.primary, in: Capsule())
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(Theme.primary,
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -476,16 +564,18 @@ struct SecondaryButton: View {
     var icon: String? = nil
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
+        Button { Haptics.tap(); action() } label: {
             HStack(spacing: Theme.Space.s) {
-                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
+                if let icon { ReadyIcon(systemName: icon, size: 20) }
                 Text(title).font(.system(size: 16, weight: .bold))
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(Theme.surface,
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -503,55 +593,171 @@ struct PressStyle: ButtonStyle {
 struct Chip: View {
     let text: String; let selected: Bool; let action: () -> Void
     var body: some View {
-        Button(action: action) {
+        Button { Haptics.tap(); action() } label: {
             Text(text)
                 .font(.system(size: 14, weight: .semibold))
-                .padding(.horizontal, 16).padding(.vertical, 9)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
                 .foregroundStyle(selected ? Theme.onPrimary : Theme.ink)
                 .background(selected ? AnyShapeStyle(Theme.primary)
-                                     : AnyShapeStyle(Theme.surface), in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? Color.clear : Theme.line,
-                                                lineWidth: 1))
-                .frame(minHeight: 40)
+                                     : AnyShapeStyle(Theme.surfaceMuted), in: Capsule())
         }
         .buttonStyle(PressStyle())
     }
 }
 
-/// Glassy frosted readout chip over poster: real material blur.
-struct GlassChip: View {
-    let icon: String
+/// Motive status pill: white selected pill / muted pill, centred.
+struct StatusPill: View {
+    let text: String
+    var selected: Bool = false
+    /// Status lamp colour, only ever with meaning:
+    /// green all good, amber due soon, red overdue.
+    var dot: Color? = nil
+    var body: some View {
+        HStack(spacing: 7) {
+            if let dot {
+                Circle().fill(dot).frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(selected ? Theme.onPrimary : Theme.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.62)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(selected ? Theme.primary : Theme.surfaceMuted, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+/// Centred stat box: label over value, both dead centre in a
+/// fixed-height muted box. Long Arabic labels and big SAR
+/// values scale down inside the padding, never touch edges.
+struct CentredStatBox: View {
     let label: String
     let value: String
+    var valueColor: Color = Theme.ink
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label.uppercased())
-                    .font(.system(size: 9, weight: .bold)).tracking(1.1)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(1)
-                Text(value)
-                    .font(Theme.tabular(15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .center, spacing: 3) {
+            Text(label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 17)
+            Text(value)
+                .font(Theme.tabular(16, weight: .bold))
+                .foregroundStyle(valueColor)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.45)
+                .frame(maxWidth: .infinity, minHeight: 23)
         }
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(.ultraThinMaterial,
+        .padding(.horizontal, 8).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 68)
+        .background(Theme.surfaceMuted,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .background(Color.black.opacity(0.28),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(value)")
     }
 }
 
 struct AppBackground: View {
     var body: some View {
         Theme.bg.ignoresSafeArea().accessibilityHidden(true)
+    }
+}
+
+// MARK: - Haptics
+/// Subtle, consistent haptics. On by default; respects the
+/// "hapticsEnabled" preference wherever a settings toggle exists.
+enum Haptics {
+    static var enabled: Bool {
+        UserDefaults.standard.object(forKey: "hapticsEnabled") == nil
+            || UserDefaults.standard.bool(forKey: "hapticsEnabled")
+    }
+    static func tap() {
+        guard enabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+    static func medium() {
+        guard enabled else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+    static func selection() {
+        guard enabled else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+    static func success() {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+    static func warning() {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    }
+    static func error() {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+    }
+}
+
+/// iPad / large-screen content column: never a stretched phone.
+/// Content caps at 880pt and centres; phones are unaffected.
+struct ContentColumn: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: 880)
+            .frame(maxWidth: .infinity)
+    }
+}
+extension View {
+    func contentColumn() -> some View { modifier(ContentColumn()) }
+}
+
+/// Centred value box for forms (v5 Add fuel): label above, big
+/// tabular value dead centre inside a fixed-height surface box.
+/// Unit sits centred under the value, never crowding the digits.
+struct CentredValueField: View {
+    let label: String
+    @Binding var value: Double
+    var unit: String = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            VStack(alignment: .center, spacing: 2) {
+                TextField("0", value: $value, format: .number)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.center)
+                    .font(Theme.tabular(24, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 17)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .background(Theme.surface,
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 1))
+        }
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }

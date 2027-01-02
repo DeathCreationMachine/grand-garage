@@ -37,7 +37,7 @@ extension Store {
         for e in data.expenses where match(e.vehicleId) {
             items.append(ActivityItem(id: e.id, kind: .expense, date: e.date,
                 title: e.title.isEmpty ? t(e.category) : e.title,
-                subtitle: t(e.category), amount: -e.amount, icon: "receipt", vehicleId: e.vehicleId))
+                subtitle: t(e.category), amount: -e.amount, icon: "wallet", vehicleId: e.vehicleId))
         }
         for i in data.incomes where match(i.vehicleId) {
             items.append(ActivityItem(id: i.id, kind: .income, date: i.date,
@@ -142,9 +142,13 @@ struct ActivityRow: View {
             }
             Spacer(minLength: Theme.Space.s)
             Text(Fmt.money(abs(item.amount), store.settings))
-                .font(Theme.tabular(15, weight: .heavy))
+                .font(Theme.tabular(14, weight: .heavy))
                 .foregroundStyle(item.amount >= 0 ? Theme.green : Theme.ink)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.55)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 96, minHeight: 38)
+                .background(Theme.surfaceMuted, in: Capsule())
         }
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) { Hairline() }
@@ -154,10 +158,10 @@ struct ActivityRow: View {
 
 // MARK: - Home
 
-/// Instrument-cluster Home (restored previous build, improved):
-/// bright poster hero with glassy readout chips, action dock,
-/// service-countdown cluster, 2x2 stat cards, spending chart,
-/// maintenance cards, rich activity rows.
+/// Motive Home (ready-made kit by So6 Design, CC BY 4.0):
+/// stock/user car photo hero card, pill status tags, mileage
+/// spec card, four quick-action cards, dark next-service card,
+/// recent activity rows. Dark charcoal; light pair via Theme.
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @Binding var showAddMenu: Bool
@@ -170,13 +174,16 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    topBar
                     if let vehicle = store.selectedVehicle {
+                        topBar(vehicle)
+                        heroCard(vehicle)
                         summaryCard(vehicle)
                         actionDock
                         nextServiceRow(vehicle)
+                        expiryCard(vehicle)
                         recentSection(vehicle)
                     } else {
+                        topBar(nil)
                         EmptyState(icon: "car", title: store.t("No vehicles yet"),
                             message: store.t("Add your first vehicle to start tracking fuel, service and costs."))
                         PrimaryButton(title: store.t("Add vehicle")) {
@@ -186,6 +193,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 110)
+                .contentColumn()
             }
             .screenBackground()
             .navigationBarHidden(true)
@@ -194,25 +202,47 @@ struct HomeView: View {
         }
     }
 
-    private var topBar: some View {
+    private func topBar(_ vehicle: Vehicle?) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Wordmark(size: 25)
+            VStack(alignment: .leading, spacing: 2) {
+                Wordmark(size: 27)
+                if let vehicle {
+                    Text(vehicle.subtitle.isEmpty ? vehicle.displayName
+                         : "\(vehicle.displayName) · \(vehicle.subtitle)")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }
+            }
             Spacer()
+            if store.data.vehicles.count > 1 {
+                Menu {
+                    ForEach(store.data.vehicles) { v in
+                        Button(v.displayName) {
+                            store.data.selectedVehicleId = v.id; store.save()
+                        }
+                    }
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.surface, in: Circle())
+                }
+                .accessibilityLabel(store.t("Switch vehicle"))
+            }
             Button { showReminders = true } label: {
-                Image(systemName: "bell.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                ReadyIcon(systemName: "bell", size: 24)
                     .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
                     .overlay(alignment: .topTrailing) {
                         if store.data.reminders.contains(where: {
                             !$0.completed && ["Overdue", "Due soon"].contains(store.reminderState($0))
                         }) {
-                            Circle().fill(Theme.accent)
+                            Circle().fill(Theme.amber)
                                 .frame(width: 10, height: 10)
                                 .overlay(Circle().strokeBorder(Theme.bg, lineWidth: 2))
-                                .offset(x: -2, y: 2)
+                                .offset(x: -4, y: 4)
                         }
                     }
             }
@@ -229,309 +259,292 @@ struct HomeView: View {
         .padding(.top, Theme.Space.s)
     }
 
-    /// ONE charcoal summary card (Fuelio/Drivvo dashboard pattern):
-    /// car, odometer, this month, economy. Nothing else competes.
+
+    /// v4 integrated hero: photo + status pills + vehicle name +
+    /// mileage in one card (scrim keeps overlay text readable).
+    /// User photo overrides stock; preview name matches photo.
+    private func heroCard(_ vehicle: Vehicle) -> some View {
+        let countdown = store.serviceCountdown(vehicle: vehicle)
+        let overdue = countdown?.overdue ?? false
+        return ZStack(alignment: .bottomLeading) {
+            VehiclePoster(photo: store.image(named: vehicle.photoFile),
+                          vehicle: vehicle, height: 300,
+                          radius: Theme.Radius.large)
+            RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                .fill(Theme.scrim).frame(height: 300)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    StatusPill(text: store.t(overdue ? "Overdue" : "All good"),
+                               selected: !overdue,
+                               dot: overdue ? Theme.red : Theme.green)
+                    StatusPill(text: store.t("No ads"))
+                    Spacer()
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(vehicle.displayName)
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white).lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !vehicle.subtitle.isEmpty {
+                        Text(vehicle.subtitle)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    }
+                    Text(Fmt.distance(km: vehicle.odometerKm, store.settings))
+                        .font(Theme.tabular(44, weight: .heavy))
+                        .foregroundStyle(.white).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                }
+            }
+            .padding(20).frame(height: 300)
+        }
+    }
+
+    /// Motive pill status tags (kept for reuse).
+    private func statusPills(_ vehicle: Vehicle) -> some View {
+        let countdown = store.serviceCountdown(vehicle: vehicle)
+        let overdue = countdown?.overdue ?? false
+        let soon = !overdue && (countdown?.fraction ?? 0) > 0.7
+        return HStack(spacing: 10) {
+            StatusPill(text: store.t(overdue ? "Overdue" : "All good"),
+                       selected: !overdue,
+                       dot: overdue ? Theme.red : Theme.green)
+            StatusPill(text: store.t(countdown == nil
+                                     ? "No service scheduled" : "Service soon"),
+                       dot: overdue ? Theme.red : soon ? Theme.amber : nil)
+            StatusPill(text: store.t("No ads"))
+        }
+    }
+
+    /// Motive spec card: current mileage huge, then this month /
+    /// economy / total cost in one stat row.
+    /// v4 summary: this-month hero number + comparison pill,
+    /// then economy / cost per km / cost per day. Fewer boxes.
     private func summaryCard(_ vehicle: Vehicle) -> some View {
         let fuels = store.data.fuels.filter { $0.vehicleId == vehicle.id }
         let charges = store.data.charges.filter { $0.vehicleId == vehicle.id }
-        return VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .center) {
+        let month = store.monthCost(vehicleId: vehicle.id)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(vehicle.displayName)
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    if !vehicle.subtitle.isEmpty {
-                        Text(vehicle.subtitle)
-                            .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
-                    }
+                    Text(store.t("This month"))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                    Text(Fmt.money(month, store.settings))
+                        .font(Theme.tabular(40, weight: .heavy))
+                        .foregroundStyle(Theme.ink).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.55)
                 }
-                Spacer()
-                if store.data.vehicles.count > 1 {
-                    Menu {
-                        ForEach(store.data.vehicles) { v in
-                            Button(v.displayName) {
-                                store.data.selectedVehicleId = v.id; store.save()
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(.white.opacity(0.14), in: Circle())
-                    }
-                    .accessibilityLabel(store.t("Switch vehicle"))
+                Spacer(minLength: 8)
+                let last = store.monthCost(vehicleId: vehicle.id, monthsAgo: 1)
+                if last > 0 {
+                    StatusPill(text: Fmt.money(abs(month - last), store.settings)
+                               + " " + store.t(month <= last ? "less" : "more"),
+                               dot: month <= last ? Theme.green : Theme.amber)
                 }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(store.t("Current mileage"))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-                Text(Fmt.distance(km: vehicle.odometerKm, store.settings))
-                    .font(Theme.tabular(40, weight: .bold))
-                    .foregroundStyle(.white)
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 8) {
+                CentredStatBox(label: store.t("Economy"),
+                    value: economyText(fuels: fuels, charges: charges, vehicle: vehicle))
+                CentredStatBox(label: store.t(store.settings.distanceUnit == "mi"
+                                              ? "Cost per mile" : "Cost per km"),
+                    value: costPerDistanceText(vehicle))
+                CentredStatBox(label: store.t("Cost per day"),
+                    value: store.costPerDay(vehicle: vehicle).map {
+                        Fmt.money($0, store.settings)
+                    } ?? store.t("More data needed"))
             }
-            HStack(spacing: 0) {
-                summaryStat(store.t("This month"),
-                            Fmt.money(store.monthCost(vehicleId: vehicle.id), store.settings))
-                summaryStat(store.t("Fuel economy"),
-                            economyText(fuels: fuels, charges: charges, vehicle: vehicle))
-                summaryStat(store.t("Total ownership cost"),
-                            Fmt.money(store.totalCost(vehicleId: vehicle.id), store.settings))
-            }
-        }
-        .padding(22)
-        .background(Theme.charcoal,
-                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private func summaryStat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Text(value)
-                .font(Theme.tabular(16, weight: .bold))
-                .foregroundStyle(.white)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(padding: 20, radius: Theme.Radius.large)
     }
 
-    /// Next service as one plain row, yellow dot only if due soon.
+    private func costPerDistanceText(_ vehicle: Vehicle) -> String {
+        guard let perKm = store.costPerKm(vehicleId: vehicle.id) else {
+            return store.t("More data needed")
+        }
+        let value = store.settings.distanceUnit == "mi" ? perKm / 0.621371 : perKm
+        return Fmt.money(value, store.settings)
+    }
+
+    /// Motive white CTA card: next service with an honest
+    /// progress bar and remaining distance, one tap to reminders.
     private func nextServiceRow(_ vehicle: Vehicle) -> some View {
         let countdown = store.serviceCountdown(vehicle: vehicle)
         return Button { showReminders = true } label: {
-            HStack(spacing: 14) {
-                IconTile(name: "wrench.and.screwdriver", size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(store.t("Next service"))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    ReadyIcon(systemName: "wrench.and.screwdriver", size: 28)
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 34, height: 34)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let countdown {
+                            let r = countdown.reminder
+                            Text("\(store.t("Next service")) — \(r.title.isEmpty ? store.t(r.category) : r.title)")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(Theme.ink).lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Text(reminderDetail(r))
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                        } else {
+                            Text(store.t("No service scheduled"))
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(Theme.ink).lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text(store.t("Set a service reminder to see your countdown here."))
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.secondary).lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 8)
                     if let countdown {
-                        let r = countdown.reminder
-                        Text(r.title.isEmpty ? store.t(r.category) : r.title)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.ink).lineLimit(1)
-                        Text(reminderDetail(r))
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.secondary).lineLimit(1)
-                    } else {
-                        Text(store.t("No service scheduled"))
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(serviceRemainingText(countdown, vehicle: vehicle))
+                            .font(Theme.tabular(13, weight: .bold))
+                            .foregroundStyle(countdown.overdue ? Theme.red : Theme.ink)
+                            .monospacedDigit().multilineTextAlignment(.center)
+                            .lineLimit(1).minimumScaleFactor(0.55)
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: 96, minHeight: 40)
+                            .background(Theme.surfaceMuted, in: Capsule())
                     }
                 }
-                Spacer(minLength: 8)
-                if let countdown, countdown.overdue || countdown.fraction > 0.85 {
-                    Circle().fill(countdown.overdue ? Theme.red : Theme.accent)
-                        .frame(width: 9, height: 9)
+                if let countdown, countdown.fraction > 0 || countdown.overdue {
+                    ProgressTrack(fraction: countdown.fraction, height: 8,
+                                  overdue: countdown.overdue,
+                                  color: countdown.fraction > 0.7
+                                      ? Theme.brand : Theme.green)
+                        .accessibilityLabel(serviceRemainingText(countdown, vehicle: vehicle))
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
             }
-            .padding(16)
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface,
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
                 .strokeBorder(Theme.line, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
 
-    /// Full-bleed poster hero: wordmark-era name huge, yellow
-    /// mileage, glassy frosted readout chips over the photo.
-    private func hero(_ vehicle: Vehicle) -> some View {
-        let fuels = store.data.fuels.filter { $0.vehicleId == vehicle.id }
-        let charges = store.data.charges.filter { $0.vehicleId == vehicle.id }
-        let nextService: String = {
-            guard let c = store.serviceCountdown(vehicle: vehicle) else {
-                return store.t("No service scheduled")
-            }
-            if let dueKm = c.reminder.dueOdometerKm {
-                let left = max(0, dueKm - vehicle.odometerKm)
-                return "\(Fmt.distance(km: left, store.settings))"
-            }
-            return c.reminder.title.isEmpty ? store.t(c.reminder.category) : c.reminder.title
-        }()
-        return ZStack(alignment: .bottomLeading) {
-            VehiclePoster(photo: store.image(named: vehicle.photoFile),
-                          vehicle: vehicle, height: 400, radius: Theme.Radius.large)
-            Theme.scrim
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large,
-                                            style: .continuous))
-                .frame(height: 400)
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !vehicle.subtitle.isEmpty {
-                        Text(vehicle.subtitle.uppercased())
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(arabic ? 0 : 1.6)
-                            .foregroundStyle(.white.opacity(0.92))
-                            .shadow(color: .black.opacity(0.55), radius: 3, x: 0, y: 1)
-                            .lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(vehicle.displayName)
-                            .font(Theme.display(34, arabic: arabic))
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 1)
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer(minLength: 0)
-                        if store.data.vehicles.count > 1 {
-                            Menu {
-                                ForEach(store.data.vehicles) { v in
-                                    Button(v.displayName) {
-                                        store.data.selectedVehicleId = v.id; store.save()
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .overlay(Circle().strokeBorder(
-                                        Color.white.opacity(0.3), lineWidth: 1))
-                            }
-                            .accessibilityLabel(store.t("Switch vehicle"))
-                        }
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(store.t("Current mileage").uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .tracking(arabic ? 0 : 1.4)
-                                .foregroundStyle(.white.opacity(0.75))
-                            Text(Fmt.distance(km: vehicle.odometerKm, store.settings))
-                                .font(Theme.tabular(34, weight: .heavy))
-                                .foregroundStyle(Theme.accent)
-                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                        }
-                        Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(store.t("This month").uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .tracking(arabic ? 0 : 1.4)
-                                .foregroundStyle(.white.opacity(0.75))
-                            Text(Fmt.money(store.monthCost(vehicleId: vehicle.id),
-                                           store.settings))
-                                .font(Theme.tabular(22, weight: .heavy))
-                                .foregroundStyle(.white)
-                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                        }
-                    }
-                }
-                HStack(spacing: 10) {
-                    GlassChip(icon: "fuelpump.fill",
-                              label: store.t("Fuel economy"),
-                              value: economyText(fuels: fuels, charges: charges,
-                                                 vehicle: vehicle))
-                    GlassChip(icon: "wrench.and.screwdriver.fill",
-                              label: store.t("Next service"),
-                              value: nextService)
-                }
-            }
-            .padding(20)
+    private func serviceRemainingText(
+        _ countdown: (reminder: Reminder, fraction: Double, overdue: Bool),
+        vehicle: Vehicle) -> String {
+        let r = countdown.reminder
+        if let dueKm = r.dueOdometerKm {
+            let remaining = dueKm - vehicle.odometerKm
+            let distance = Fmt.distance(km: abs(remaining), store.settings)
+            return remaining >= 0
+                ? String(format: store.t("in %@"), distance)
+                : String(format: store.t("Overdue by %@"), distance)
         }
-        .shadow(color: .black.opacity(0.22), radius: 20, x: 0, y: 10)
+        if let due = r.snoozedUntil ?? r.dueDate {
+            let days = Calendar.current.dateComponents(
+                [.day], from: Calendar.current.startOfDay(for: Date()),
+                to: Calendar.current.startOfDay(for: due)).day ?? 0
+            if days == 0 { return store.t("Expires today") }
+            let count = Fmt.number(Double(abs(days)), digits: 0,
+                                   lang: store.settings.language)
+            return days > 0
+                ? String(format: store.t("Expires in %@ days"), count)
+                : String(format: store.t("Expired %@ days ago"), count)
+        }
+        return store.t("Upcoming")
     }
 
-    /// Action dock: four dials in a glossy panel.
+    /// Document expiry countdown: nearest insurance /
+    /// registration / inspection date, amber near, red overdue.
+    /// Free for everyone.
+    private func expiryCard(_ vehicle: Vehicle) -> some View {
+        let expiry = store.nearestExpiry(vehicle: vehicle)
+        let color: Color = expiry == nil ? Theme.secondary
+            : expiry!.days < 0 ? Theme.red
+            : expiry!.days <= 30 ? Theme.amber : Theme.green
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                IconTile(name: "calendar", size: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(store.t("Documents expiring"))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Theme.ink).lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if let expiry {
+                        Text("\(store.t(expiry.titleKey)) · \(Fmt.date(expiry.date, store.settings))")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    } else {
+                        Text(store.t("Add insurance, registration and inspection dates to see expiry countdowns here."))
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.secondary).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let expiry {
+                    Text(expiry.days == 0 ? store.t("Expires today")
+                         : expiry.days > 0
+                            ? String(format: store.t("Expires in %@ days"),
+                                     Fmt.number(Double(expiry.days), digits: 0,
+                                                lang: store.settings.language))
+                            : String(format: store.t("Expired %@ days ago"),
+                                     Fmt.number(Double(-expiry.days), digits: 0,
+                                                lang: store.settings.language)))
+                        .font(Theme.tabular(13, weight: .bold))
+                        .foregroundStyle(color)
+                        .monospacedDigit().multilineTextAlignment(.center)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: 104, minHeight: 40)
+                        .background(Theme.surfaceMuted, in: Capsule())
+                }
+            }
+            if let expiry {
+                ProgressTrack(fraction: min(max(1 - Double(expiry.days) / 365, 0), 1),
+                              height: 8, overdue: expiry.days < 0, color: color)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(padding: 18, radius: Theme.Radius.large)
+    }
+
+    /// Motive quick actions: four surface cards, Phosphor icon
+    /// over a centred short label.
     private var actionDock: some View {
-        HStack(spacing: 0) {
-            dockItem("fuelpump.fill", store.t("Add fuel")) { addKind = .fuel }
-            dockItem("wrench.and.screwdriver.fill", store.t("Add service")) { addKind = .service }
-            dockItem("receipt.fill", store.t("Add expense")) { addKind = .expense }
-            dockItem("calendar", store.t("Add reminder")) { addKind = .reminder }
+        HStack(spacing: 8) {
+            dockItem("fuelpump", store.t("Fuel")) { addKind = .fuel }
+            dockItem("doc.viewfinder", store.t("Scan")) { addKind = .fuel }
+            dockItem("wrench.and.screwdriver", store.t("Service")) { addKind = .service }
+            dockItem("wallet", store.t("Expense")) { addKind = .expense }
+            dockItem("calendar", store.t("Reminder")) { addKind = .reminder }
         }
     }
 
     private func dockItem(_ icon: String, _ title: String,
                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                IconTile(name: icon, size: 56)
-                Text(title)
-                    .font(.system(size: 13, weight: .medium))
+            VStack(alignment: .center, spacing: 9) {
+                ReadyIcon(systemName: icon, size: 29)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1).minimumScaleFactor(0.62)
-                    .frame(maxWidth: .infinity)
+                    .frame(width: 34, height: 34)
+                Text(title)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: 19)
             }
-            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 108)
+            .background(Theme.surface,
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-    }
-
-    /// Service-countdown cluster: tick ring + detail + progress.
-    private func clusterPanel(_ vehicle: Vehicle) -> some View {
-        let countdown = store.serviceCountdown(vehicle: vehicle)
-        return VStack(alignment: .leading, spacing: 16) {
-            SectionTitle(text: store.t("Service countdown"))
-            HStack(alignment: .center, spacing: 18) {
-                if let countdown {
-                    let r = countdown.reminder
-                    let remainingKm = r.dueOdometerKm.map { max(0, $0 - vehicle.odometerKm) }
-                    let remainingDays = (r.snoozedUntil ?? r.dueDate).map {
-                        max(0, Calendar.current.dateComponents([.day], from: Date(), to: $0).day ?? 0)
-                    }
-                    RingGauge(
-                        fraction: countdown.fraction,
-                        centerValue: remainingKm.map {
-                            Fmt.number(Fmt.displayDistance(km: $0, store.settings),
-                                       digits: 0, lang: store.settings.language)
-                        } ?? remainingDays.map { "\($0)" } ?? "—",
-                        centerUnit: remainingKm != nil
-                            ? "\(store.t(store.settings.distanceUnit == "mi" ? "mi" : "km")) \(store.t("to service"))"
-                            : store.t("to service"),
-                        size: 124, overdue: countdown.overdue)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(store.t("Next maintenance").uppercased())
-                            .font(Theme.microLabel)
-                            .tracking(arabic ? 0 : 1.2)
-                            .foregroundStyle(Theme.secondary)
-                        Text(r.title.isEmpty ? store.t(r.category) : r.title)
-                            .font(Theme.headline(21, arabic: arabic))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(2).minimumScaleFactor(0.8)
-                        Text(reminderDetail(r))
-                            .font(Theme.small).foregroundStyle(Theme.secondary)
-                            .lineLimit(2)
-                        ProgressTrack(fraction: countdown.fraction,
-                                      overdue: countdown.overdue)
-                        Text(store.t(store.reminderState(r)).uppercased())
-                            .font(.system(size: 12, weight: .heavy))
-                            .tracking(arabic ? 0 : 0.8)
-                            .foregroundStyle(countdown.overdue ? Theme.red : Theme.accentText)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    RingGauge(fraction: 0, centerValue: "—",
-                              centerUnit: store.t("No service scheduled"), size: 124)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(store.t("No service scheduled"))
-                            .font(Theme.headline(20, arabic: arabic))
-                            .foregroundStyle(Theme.ink)
-                        Text(store.t("Set a service reminder to see your countdown here."))
-                            .font(Theme.small).foregroundStyle(Theme.secondary)
-                        Button(store.t("Add reminder")) { addKind = .reminder }
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Theme.accentText)
-                            .frame(minHeight: 36)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-        .panel(padding: 18)
+        .accessibilityLabel(title)
     }
 
     private func reminderDetail(_ r: Reminder) -> String {
@@ -554,92 +567,6 @@ struct HomeView: View {
             return "\(Fmt.number(kwh, digits: 1, lang: store.settings.language)) \(store.t("kWh/100 km"))"
         }
         return store.t("More data needed")
-    }
-
-    /// 2x2 stat cards.
-    private func statGrid(_ vehicle: Vehicle) -> some View {
-        let fuels = store.data.fuels.filter { $0.vehicleId == vehicle.id }
-        let charges = store.data.charges.filter { $0.vehicleId == vehicle.id }
-        let dist = store.recordedDistanceKm(vehicleId: vehicle.id)
-        let total = store.totalCost(vehicleId: vehicle.id)
-        let perDist = dist > 0
-            ? Fmt.money(store.settings.distanceUnit == "mi"
-                ? total / (dist * 0.621371) : total / dist, store.settings)
-            : "—"
-        return VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                StatCard(icon: "fuelpump.fill", label: store.t("Fuel economy"),
-                         value: economyText(fuels: fuels, charges: charges, vehicle: vehicle))
-                StatCard(icon: "calendar", label: store.t("This month"),
-                         value: Fmt.money(store.monthCost(vehicleId: vehicle.id), store.settings))
-            }
-            HStack(spacing: 12) {
-                StatCard(icon: "wrench.and.screwdriver.fill",
-                         label: store.t("Total ownership cost"),
-                         value: Fmt.money(total, store.settings))
-                StatCard(icon: "gauge.with.dots.needle.67percent",
-                         label: store.settings.distanceUnit == "mi"
-                            ? store.t("Cost per mile") : store.t("Cost per km"),
-                         value: perDist)
-            }
-        }
-    }
-
-    /// Mini 6-month chart: rounded glossy bars, current = yellow.
-    private func spendingChart(_ vehicle: Vehicle) -> some View {
-        let months = store.monthlySpending(vehicleId: vehicle.id)
-        let maxValue = max(months.map(\.value).max() ?? 0, 1)
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center) {
-                SectionTitle(text: store.t("Monthly spending"))
-                Spacer()
-                Text(store.t("Last 6 months"))
-                    .font(Theme.caption).foregroundStyle(Theme.secondary)
-            }
-            if months.allSatisfy({ $0.value == 0 }) {
-                Text(store.t("No data for this period."))
-                    .font(Theme.small).foregroundStyle(Theme.secondary)
-            } else {
-                HStack(alignment: .bottom, spacing: 10) {
-                    ForEach(Array(months.enumerated()), id: \.offset) { index, month in
-                        let isCurrent = index == months.count - 1
-                        VStack(spacing: 7) {
-                            Text(isCurrent ? Fmt.money(month.value, store.settings) : " ")
-                                .font(Theme.tabular(11, weight: .bold))
-                                .foregroundStyle(Theme.accentText)
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(isCurrent ? AnyShapeStyle(Theme.accentGradient)
-                                                : AnyShapeStyle(Theme.surfaceMuted))
-                                .frame(height: max(6, 96 * month.value / maxValue))
-                            Text(month.label)
-                                .font(.system(size: 12, weight: isCurrent ? .bold : .regular))
-                                .foregroundStyle(isCurrent ? Theme.ink : Theme.secondary)
-                        }.frame(maxWidth: .infinity)
-                    }
-                }
-            }
-        }
-        .panel(padding: 18)
-    }
-
-    private func remindersSection(_ vehicle: Vehicle) -> some View {
-        let upcoming = store.data.reminders
-            .filter { !$0.completed && ($0.vehicleId == nil || $0.vehicleId == vehicle.id) }
-            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        return Group {
-            if !upcoming.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    SectionTitle(text: store.t("Next maintenance"))
-                    VStack(spacing: 0) {
-                        ForEach(Array(upcoming.prefix(3))) { r in
-                            ReminderRow(reminder: r)
-                        }
-                    }
-                    .panel(padding: 16)
-                }
-            }
-        }
     }
 
     private func recentSection(_ vehicle: Vehicle) -> some View {
@@ -722,7 +649,7 @@ struct ReminderRow: View {
 
 // MARK: - Garage
 
-/// Full-image vehicle cards with stat strip, instrument style.
+/// Motive vehicle cards: photo hero, name/mileage, stat strip.
 struct GarageView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var monetization: Monetization
@@ -760,6 +687,7 @@ struct GarageView: View {
                 .padding(.horizontal, Theme.Space.m)
                 .padding(.top, Theme.Space.s)
                 .padding(.bottom, 110)
+                .contentColumn()
             }
             .screenBackground()
             .navigationTitle(store.t("Garage"))
@@ -782,16 +710,20 @@ struct GarageView: View {
     }
 
     private func summaryStat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .center, spacing: 3) {
             Text(value)
-                .font(Theme.tabular(20, weight: .heavy))
+                .font(Theme.tabular(19, weight: .heavy))
                 .foregroundStyle(Theme.ink)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.45)
+                .frame(maxWidth: .infinity, minHeight: 27)
             Text(label).font(Theme.caption).foregroundStyle(Theme.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 17)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .padding(.horizontal, 6)
     }
 
     private func vehicleCard(_ vehicle: Vehicle) -> some View {
@@ -811,8 +743,11 @@ struct GarageView: View {
             $0.reminder.title.isEmpty ? store.t($0.reminder.category) : $0.reminder.title
         } ?? store.t("No service scheduled")
         return VStack(alignment: .leading, spacing: 16) {
+            VehiclePoster(photo: store.image(named: vehicle.photoFile),
+                          vehicle: vehicle, fallbackAsset: PosterArt.twilight,
+                          height: 190,
+                          radius: Theme.Radius.medium)
             HStack(alignment: .center, spacing: 14) {
-                IconTile(name: "car.fill", size: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(vehicle.displayName)
                         .font(.system(size: 19, weight: .bold))
@@ -831,41 +766,28 @@ struct GarageView: View {
                 }
             }
             Hairline()
-            HStack(spacing: 0) {
-                stripItem(store.t("Fuel economy"), economy)
-                stripItem(store.t("This month"),
-                          Fmt.money(store.monthCost(vehicleId: vehicle.id), store.settings))
-                stripItem(store.t("Next service"), nextService)
+            HStack(spacing: 8) {
+                CentredStatBox(label: store.t("Fuel economy"), value: economy)
+                CentredStatBox(label: store.t("This month"),
+                    value: Fmt.money(store.monthCost(vehicleId: vehicle.id), store.settings))
+                CentredStatBox(label: store.t("Next service"), value: nextService)
             }
         }
         .padding(18)
         .background(Theme.surface,
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(selected ? Theme.ink : Theme.line,
-                          lineWidth: selected ? 1.5 : 1))
+            .strokeBorder(selected ? Theme.ink : Color.clear, lineWidth: 1.5))
         .contentShape(Rectangle())
     }
 
-    private func stripItem(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Text(value)
-                .font(Theme.tabular(15, weight: .bold))
-                .foregroundStyle(Theme.ink)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 struct VehicleDetailView: View {
     @EnvironmentObject var store: Store
     let vehicleId: String
     @State private var showEdit = false
+    @State private var showAddFuel = false
     @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
 
@@ -873,25 +795,20 @@ struct VehicleDetailView: View {
         ScrollView {
             if let vehicle = store.data.vehicles.first(where: { $0.id == vehicleId }) {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    VStack(alignment: .leading, spacing: Theme.Space.m) {
-                        if let photo = store.image(named: vehicle.photoFile) {
-                            VehiclePoster(photo: photo, vehicle: vehicle, height: 240)
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            if !vehicle.subtitle.isEmpty {
-                                Text(vehicle.subtitle)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(Theme.secondary)
-                            }
-                            Text(vehicle.displayName)
-                                .font(Theme.display(32, arabic: store.data.settings.language == "ar"))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(1).minimumScaleFactor(0.65)
-                            if !vehicle.plate.isEmpty {
-                                Text(vehicle.plate).font(Theme.tabular(14))
-                                    .foregroundStyle(Theme.secondary)
-                            }
-                        }
+                    detailHero(vehicle)
+                    HStack(spacing: 8) {
+                        CentredStatBox(label: store.t("Economy"),
+                            value: economyValue(vehicle))
+                        CentredStatBox(label: store.t("This month"),
+                            value: Fmt.money(store.monthCost(vehicleId: vehicle.id),
+                                             store.settings))
+                        CentredStatBox(label: store.t("Total cost"),
+                            value: Fmt.money(store.totalCost(vehicleId: vehicle.id),
+                                             store.settings))
+                    }
+                    HStack(spacing: 12) {
+                        PrimaryButton(title: store.t("Add fuel")) { showAddFuel = true }
+                        SecondaryButton(title: store.t("Edit vehicle")) { showEdit = true }
                     }
                     VStack(alignment: .leading, spacing: Theme.Space.l) {
                         stats(vehicle)
@@ -907,6 +824,7 @@ struct VehicleDetailView: View {
                 .padding(.horizontal, Theme.Space.m)
                 .padding(.top, Theme.Space.m)
                 .padding(.bottom, Theme.Space.xl)
+                .contentColumn()
             }
         }
         .screenBackground()
@@ -920,6 +838,7 @@ struct VehicleDetailView: View {
         .sheet(isPresented: $showEdit) {
             VehicleFormView(existing: store.data.vehicles.first { $0.id == vehicleId })
         }
+        .sheet(isPresented: $showAddFuel) { FuelFormView(existing: nil) }
         .confirmationDialog(store.t("Delete this vehicle and all its records?"),
                             isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(store.t("Delete"), role: .destructive) {
@@ -930,6 +849,62 @@ struct VehicleDetailView: View {
             }
             Button(store.t("Cancel"), role: .cancel) {}
         }
+    }
+
+    /// v5 vehicle hero: photo + status pill + subtitle + mileage
+    /// on scrim, same system as Home. User photo overrides stock.
+    private func detailHero(_ vehicle: Vehicle) -> some View {
+        let countdown = store.serviceCountdown(vehicle: vehicle)
+        let overdue = countdown?.overdue ?? false
+        return ZStack(alignment: .bottomLeading) {
+            VehiclePoster(photo: store.image(named: vehicle.photoFile),
+                          vehicle: vehicle, height: 300,
+                          radius: Theme.Radius.large)
+            RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                .fill(Theme.scrim).frame(height: 300)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    StatusPill(text: store.t(overdue ? "Overdue" : "All good"),
+                               selected: !overdue,
+                               dot: overdue ? Theme.red : Theme.green)
+                        .frame(maxWidth: 220)
+                    Spacer()
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    if !vehicle.subtitle.isEmpty {
+                        Text(vehicle.subtitle)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    }
+                    Text(vehicle.displayName)
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(.white).lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Text(Fmt.distance(km: vehicle.odometerKm, store.settings))
+                        .font(Theme.tabular(42, weight: .heavy))
+                        .foregroundStyle(.white).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                    if !vehicle.plate.isEmpty {
+                        Text(vehicle.plate).font(Theme.tabular(14, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                    }
+                }
+            }
+            .padding(20).frame(height: 300)
+        }
+    }
+
+    private func economyValue(_ vehicle: Vehicle) -> String {
+        let fuels = store.data.fuels.filter { $0.vehicleId == vehicle.id }
+        let charges = store.data.charges.filter { $0.vehicleId == vehicle.id }
+        if let avg = Calc.averageLitresPer100Km(fuels) {
+            return Fmt.economy(litresPer100Km: avg, store.settings)
+        }
+        if let kwh = Calc.averageKWhPer100Km(charges) {
+            return "\(Fmt.number(kwh, digits: 1, lang: store.settings.language)) \(store.t("kWh/100 km"))"
+        }
+        return store.t("More data needed")
     }
 
     private func stats(_ vehicle: Vehicle) -> some View {
@@ -1069,16 +1044,13 @@ struct DocumentsSection: View {
                 }
             }
             if docs.isEmpty {
-                Text(store.t("Store insurance, registration and receipts with each vehicle."))
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                EmptyState(icon: "shield.check", title: store.t("No documents yet"),
+                    message: store.t("Store insurance, registration and receipts with each vehicle."))
             }
             ForEach(docs) { doc in
                 Button { viewing = doc } label: {
                     HStack(spacing: Theme.Space.m) {
-                        Image(systemName: "doc")
-                            .font(.system(size: 18))
-                            .foregroundStyle(Theme.accentText)
-                            .frame(width: 28)
+                        IconTile(name: "shield.check", size: 46)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(doc.title.isEmpty ? store.t(doc.kind) : doc.title)
                                 .font(Theme.headline(16, arabic: store.data.settings.language == "ar"))
@@ -1093,9 +1065,14 @@ struct DocumentsSection: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.secondary)
                     }
-                    .padding(.vertical, Theme.Space.s)
-                    .overlay(alignment: .bottom) { Hairline() }
-                }.buttonStyle(.plain)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.surface,
+                                in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Theme.line, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }.buttonStyle(PressStyle())
             }
         }
         .sheet(isPresented: $showAdd) { DocumentFormView(vehicleId: vehicleId) }
@@ -1137,6 +1114,8 @@ struct ActivityView: View {
                         EmptyState(icon: "list.bullet", title: store.t("No activity yet"),
                             message: store.t("Fuel, service and expenses you add will appear here."))
                             .padding(.top, Theme.Space.xl)
+                            .padding(.horizontal, 20)
+                            .contentColumn()
                     }
                 } else {
                     List {

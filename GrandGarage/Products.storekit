@@ -1,0 +1,68 @@
+{
+ "identifier": "grandgarage",
+ "nonRenewingSubscriptions": [],
+ "products": [],
+ "settings": {
+  "_storeKitErrors": [],
+  "_timeRate": 0
+ },
+ "subscriptionGroups": [
+  {
+   "id": "grandgarage-pro",
+   "localizations": [
+    {
+     "locale": "en_US",
+     "name": "Grand Garage Pro"
+    }
+   ],
+   "subscriptions": [
+    {
+     "displayPrice": "2.99",
+     "familyShareable": false,
+     "internalID": "com.abdulrahman.grandgarage.pro.monthly",
+     "introductoryOffer": {
+      "internalID": "intro-monthly",
+      "paymentMode": "free",
+      "subscriptionPeriod": "P3D"
+     },
+     "localizations": [
+      {
+       "description": "Unlimited vehicles, advanced reports, exports, receipt scanning and cloud sync.",
+       "displayName": "Grand Garage Pro Monthly",
+       "locale": "en_US"
+      }
+     ],
+     "productID": "com.abdulrahman.grandgarage.pro.monthly",
+     "recurringSubscriptionPeriod": "P1M",
+     "referenceName": "Pro Monthly",
+     "type": "RecurringSubscription"
+    },
+    {
+     "displayPrice": "15.99",
+     "familyShareable": false,
+     "internalID": "com.abdulrahman.grandgarage.pro.yearly",
+     "introductoryOffer": {
+      "internalID": "intro-yearly",
+      "paymentMode": "free",
+      "subscriptionPeriod": "P3D"
+     },
+     "localizations": [
+      {
+       "description": "Unlimited vehicles, advanced reports, exports, receipt scanning and cloud sync.",
+       "displayName": "Grand Garage Pro Yearly",
+       "locale": "en_US"
+      }
+     ],
+     "productID": "com.abdulrahman.grandgarage.pro.yearly",
+     "recurringSubscriptionPeriod": "P1Y",
+     "referenceName": "Pro Yearly",
+     "type": "RecurringSubscription"
+    }
+   ]
+  }
+ ],
+ "version": {
+  "major": 3,
+  "minor": 0
+ }
+}

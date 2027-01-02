@@ -4,14 +4,14 @@ import SwiftUI
 struct GrandGarageApp: App {
     @StateObject private var store = Store()
     @StateObject private var monetization = Monetization()
-    @AppStorage("appearance") private var appearanceRaw = Appearance.light.rawValue
+    @AppStorage("appearanceMotive") private var appearanceRaw = Appearance.dark.rawValue
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
                 .environmentObject(monetization)
-                .preferredColorScheme((Appearance(rawValue: appearanceRaw) ?? .light).colorScheme)
+                .preferredColorScheme((Appearance(rawValue: appearanceRaw) ?? .dark).colorScheme)
                 .environment(\.layoutDirection,
                              store.data.settings.language == "ar" ? .rightToLeft : .leftToRight)
                 .onAppear {
@@ -48,29 +48,28 @@ struct MainTabs: View {
     @State private var showAddMenu = false
     @State private var addKind: AddKind? = nil
 
-    /// Native tab bar, no custom appearance: iOS 26 draws the real
-    /// Liquid Glass floating pill (his screenshot), tinted yellow.
-    /// Bright default = light frosted glass, yellow selected tab;
-    /// dark mode inverts. Add = yellow plus in Home top bar.
+    /// Motive tab bar: charcoal surface, Phosphor duotone icons,
+    /// white selected / gray unselected (Theme.configureAppearance).
     var body: some View {
         TabView(selection: $tab) {
             HomeView(showAddMenu: $showAddMenu)
-                .tabItem { Label(store.t("Home"), systemImage: "house.fill") }
+                .tabItem { Label(store.t("Home"), image: "PhHouse") }
                 .tag(0)
             GarageView()
-                .tabItem { Label(store.t("Garage"), systemImage: "car.fill") }
+                .tabItem { Label(store.t("Garage"), image: "PhWarehouse") }
                 .tag(1)
             ActivityView()
-                .tabItem { Label(store.t("Activity"), systemImage: "list.bullet") }
+                .tabItem { Label(store.t("Activity"), image: "PhListBullets") }
                 .tag(2)
             InsightsView()
-                .tabItem { Label(store.t("Insights"), systemImage: "chart.bar.fill") }
+                .tabItem { Label(store.t("Insights"), image: "PhChartLine") }
                 .tag(3)
             SettingsView()
-                .tabItem { Label(store.t("Settings"), systemImage: "gearshape.fill") }
+                .tabItem { Label(store.t("Settings"), image: "PhGear") }
                 .tag(4)
         }
-        .tint(Theme.accent)
+        .tint(Theme.ink)
+        .onChange(of: tab) { _, _ in Haptics.selection() }
         .sheet(isPresented: $showAddMenu) {
             AddMenuView { kind in
                 showAddMenu = false
@@ -110,8 +109,8 @@ struct AddMenuView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Wordmark(size: 26)
-                    Text(store.t("Add").uppercased())
-                        .font(Theme.caption).tracking(1.2)
+                    Text(store.t("Add"))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Theme.secondary)
 
                 }
@@ -124,10 +123,9 @@ struct AddMenuView: View {
                             } else { pick(item.kind) }
                         } label: {
                             HStack(spacing: Theme.Space.m) {
-                                Image(systemName: item.icon)
-                                    .font(.system(size: 19))
-                                    .foregroundStyle(Theme.accentText)
-                                    .frame(width: 28)
+                                ReadyIcon(systemName: item.icon, size: 26)
+                                    .foregroundStyle(Theme.ink)
+                                    .frame(width: 32)
                                 Text(item.title)
                                     .font(Theme.headline(17, arabic: store.data.settings.language == "ar"))
                                     .foregroundStyle(Theme.ink)
@@ -192,6 +190,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 20)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xl)
+            .contentColumn()
             .animation(.easeInOut(duration: 0.25), value: step)
         }
         .background(AppBackground())
@@ -226,10 +225,13 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.top, 24)
+            .padding(.top, 12)
+            VehiclePoster(photo: nil, vehicle: nil,
+                          fallbackAsset: PosterArt.sunset, height: 272,
+                          radius: Theme.Radius.large)
             VStack(spacing: 0) {
                 featureRow("fuelpump", store.t("Fuel economy"))
-                featureRow("calendar.badge.clock",    store.t("Service    alerts"))
+                featureRow("calendar.badge.clock", store.t("Service alerts"))
                 featureRow("chart.bar", store.t("Real costs"))
             }
             VStack(alignment: .leading, spacing: 12) {
@@ -238,11 +240,12 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.ink)
                 Picker(store.t("Language"),
                        selection: Binding(get: { arabic ? "ar" : "en" },
-                                          set:     {    store.data.settings.language    =    $0;    store.save()    }))    {
+                                          set: { store.setLanguage($0) })) {
                     Text("English").tag("en")
                     Text("العربية").tag("ar")
                 }
                 .pickerStyle(.segmented)
+                .frame(minHeight: 52)
                 Picker(store.t("Region"),
                        selection: Binding(get: { store.data.settings.region == "Saudi Arabia" },
                                           set: { applyRegion(saudi: $0) })) {
@@ -250,6 +253,7 @@ struct OnboardingView: View {
                     Text("US").tag(false)
                 }
                 .pickerStyle(.segmented)
+                .frame(minHeight: 52)
             }
             VStack(spacing: 6) {
                 PrimaryButton(title: store.t("Add my car")) { step = 1 }
